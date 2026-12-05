@@ -66,3 +66,20 @@ pub fn test_simulator_min<'a, Message>(
 ) -> iced_test::Simulator<'a, Message, iced::Theme, iced::Renderer> {
     iced_test::Simulator::with_size(iced_settings(), min_window_size(), element)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::embedded_fonts;
+
+    /// A failed download once left HTML error pages in `assets/fonts`; fonts must be real TrueType data.
+    #[test]
+    fn embedded_fonts_are_truetype_files() {
+        for (index, font) in embedded_fonts().iter().enumerate() {
+            let magic = &font[..4];
+            assert!(
+                magic == [0, 1, 0, 0] || magic == b"true" || magic == b"OTTO",
+                "embedded font #{index} is not a TrueType/OpenType file"
+            );
+        }
+    }
+}
