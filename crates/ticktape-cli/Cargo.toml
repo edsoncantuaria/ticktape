@@ -1,0 +1,22 @@
+[package]
+name = "ticktape-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ttape"
+path = "src/main.rs"
+
+[dependencies]
+ticktape-core.workspace = true
+clap.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+tempfile = "3"
