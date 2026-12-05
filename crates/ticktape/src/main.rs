@@ -145,6 +145,7 @@ struct App {
     // status
     status: String,
     error: Option<String>,
+    idle_limit_text: String,
 }
 
 #[derive(Debug, Clone)]
@@ -163,6 +164,7 @@ struct EntryEditState {
     note: String,
     start: String,
     end: String,
+    error: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -190,6 +192,7 @@ impl App {
         let all_entries = db.list_entries().unwrap_or_default();
         let recovery_open = db.open_entry().unwrap_or(None);
         let selected_project = projects.iter().find(|p| !p.archived).map(|p| p.id.0);
+        let idle_limit_text = settings.idle_limit_minutes.to_string();
         let mut app = Self {
             db,
             settings,
@@ -217,6 +220,7 @@ impl App {
             export_to: String::new(),
             status: String::new(),
             error: None,
+            idle_limit_text,
         };
         app.refresh();
         (app, Task::none())
@@ -443,7 +447,7 @@ impl App {
             match edit.rate.trim().parse::<i64>() {
                 Ok(v) => Some(v),
                 Err(_) => {
-                    self.show_error("invalid hourly rate");
+                    self.show_error(self.tr(Key::InvalidRate));
                     return;
                 }
             }
@@ -535,6 +539,7 @@ impl App {
             note: entry.note,
             start,
             end,
+            error: None,
         });
     }
 
@@ -547,7 +552,15 @@ impl App {
         if let Ok(dt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M") {
             return local_naive_to_utc(dt, tz).map_err(|e| e.to_string());
         }
-        Err("expected YYYY-MM-DD HH:MM:SS".into())
+        Err(self.tr(Key::InvalidDateTime).to_string())
+    }
+
+    fn set_entry_edit_error(&mut self, msg: String) {
+        if let Some(s) = &mut self.entry_edit {
+            s.error = Some(msg);
+        } else {
+            self.show_error(msg);
+        }
     }
 
     fn do_entry_save(&mut self) {
@@ -560,7 +573,7 @@ impl App {
         let start = match self.parse_local_dt(&edit.start) {
             Ok(v) => v,
             Err(e) => {
-                self.show_error(e);
+                self.set_entry_edit_error(e);
                 return;
             }
         };
@@ -570,11 +583,17 @@ impl App {
             match self.parse_local_dt(&edit.end) {
                 Ok(v) => Some(v),
                 Err(e) => {
-                    self.show_error(e);
+                    self.set_entry_edit_error(e);
                     return;
                 }
             }
         };
+        if let Some(end_utc) = end
+            && end_utc < start
+        {
+            self.set_entry_edit_error(self.tr(Key::EndBeforeStart).to_string());
+            return;
+        }
         entry.project_id = ticktape_core::model::ProjectId(edit.project_id);
         entry.note = edit.note;
         entry.start_utc = start;
@@ -585,7 +604,7 @@ impl App {
                 self.show_status(self.tr(Key::EntrySaved).to_string());
                 self.refresh();
             }
-            Err(e) => self.show_error(e),
+            Err(e) => self.set_entry_edit_error(e.to_string()),
         }
     }
 

@@ -80,7 +80,36 @@ fn radius4() -> Radius {
     Radius::from(4.0)
 }
 
+/// Neutral primary action (ink-on-paper / paper-on-charcoal). NOT for punch/stop.
 pub fn button_primary(kind: AppThemeKind) -> impl Fn(&Theme, ButtonStatus) -> ButtonStyle {
+    let p = palette(kind);
+    move |_t, status| {
+        let (bg, text_c) = match status {
+            ButtonStatus::Active => (p.text, p.bg),
+            ButtonStatus::Hovered => (p.secondary, p.bg),
+            ButtonStatus::Pressed => (p.text, p.bg),
+            ButtonStatus::Disabled => (p.hairline, p.secondary),
+        };
+        let border_color = match status {
+            ButtonStatus::Hovered => p.text,
+            _ => p.text,
+        };
+        ButtonStyle {
+            background: Some(Background::Color(bg)),
+            text_color: text_c,
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: radius4(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+}
+
+/// Vermilion punch/stop button ONLY.
+pub fn button_punch(kind: AppThemeKind) -> impl Fn(&Theme, ButtonStatus) -> ButtonStyle {
     let p = palette(kind);
     move |_t, status| {
         let (bg, text_c) = match status {
@@ -103,6 +132,66 @@ pub fn button_primary(kind: AppThemeKind) -> impl Fn(&Theme, ButtonStatus) -> Bu
             border: Border {
                 color: Color::TRANSPARENT,
                 width: 0.0,
+                radius: radius4(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+}
+
+/// Danger action (delete). Vermilion-tinted, used only with confirmation.
+pub fn button_danger(kind: AppThemeKind) -> impl Fn(&Theme, ButtonStatus) -> ButtonStyle {
+    let p = palette(kind);
+    move |_t, status| {
+        let (bg, text_c, border) = match status {
+            ButtonStatus::Active => (p.panel, p.vermilion, p.vermilion),
+            ButtonStatus::Hovered => (p.vermilion, Color::WHITE, p.vermilion),
+            ButtonStatus::Pressed => (p.vermilion, Color::WHITE, p.vermilion),
+            ButtonStatus::Disabled => (p.panel, p.secondary, p.hairline),
+        };
+        ButtonStyle {
+            background: Some(Background::Color(bg)),
+            text_color: text_c,
+            border: Border {
+                color: border,
+                width: 1.0,
+                radius: radius4(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+}
+
+/// Segmented choice item. Active = inverted ink/paper, inactive = hairline.
+pub fn button_segmented(
+    kind: AppThemeKind,
+    active: bool,
+) -> impl Fn(&Theme, ButtonStatus) -> ButtonStyle {
+    let p = palette(kind);
+    move |_t, status| {
+        let (bg, text_c, border) = if active {
+            match status {
+                ButtonStatus::Hovered => (p.text, p.bg, p.text),
+                ButtonStatus::Pressed => (p.text, p.bg, p.text),
+                ButtonStatus::Disabled => (p.secondary, p.bg, p.secondary),
+                ButtonStatus::Active => (p.text, p.bg, p.text),
+            }
+        } else {
+            match status {
+                ButtonStatus::Hovered => (p.hairline, p.text, p.secondary),
+                ButtonStatus::Pressed => (p.hairline, p.text, p.text),
+                ButtonStatus::Disabled => (p.panel, p.secondary, p.hairline),
+                ButtonStatus::Active => (p.panel, p.text, p.hairline),
+            }
+        };
+        ButtonStyle {
+            background: Some(Background::Color(bg)),
+            text_color: text_c,
+            border: Border {
+                color: border,
+                width: 1.0,
                 radius: radius4(),
             },
             shadow: Shadow::default(),

@@ -152,6 +152,20 @@ pub enum Key {
     // CLI/help
     CliStatusRunning,
     CliStatusStopped,
+    // UI labels/placeholders
+    DatePlaceholder,
+    DateTimePlaceholder,
+    TimezonePlaceholder,
+    GitPathPlaceholder,
+    ImportFilePlaceholder,
+    SourceLabel,
+    CandidatesLabel,
+    NewProjectsLabel,
+    InvalidRate,
+    InvalidDateTime,
+    SettingsSaved,
+    KeyboardHelp,
+    LicenseThirdParty,
 }
 
 pub const ALL_KEYS: &[Key] = &[
@@ -265,6 +279,19 @@ pub const ALL_KEYS: &[Key] = &[
     Key::Entries,
     Key::CliStatusRunning,
     Key::CliStatusStopped,
+    Key::DatePlaceholder,
+    Key::DateTimePlaceholder,
+    Key::TimezonePlaceholder,
+    Key::GitPathPlaceholder,
+    Key::ImportFilePlaceholder,
+    Key::SourceLabel,
+    Key::CandidatesLabel,
+    Key::NewProjectsLabel,
+    Key::InvalidRate,
+    Key::InvalidDateTime,
+    Key::SettingsSaved,
+    Key::KeyboardHelp,
+    Key::LicenseThirdParty,
 ];
 
 pub fn t(lang: Lang, key: Key) -> &'static str {
@@ -476,11 +503,11 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         (Lang::PtBr, Key::RoundingNone) => "Nenhum",
         (Lang::Es, Key::RoundingNone) => "Ninguno",
         (Lang::En, Key::RoundingUp) => "Up",
-        (Lang::PtBr, Key::RoundingUp) => "Para cima",
-        (Lang::Es, Key::RoundingUp) => "Hacia arriba",
+        (Lang::PtBr, Key::RoundingUp) => "Acima",
+        (Lang::Es, Key::RoundingUp) => "Arriba",
         (Lang::En, Key::RoundingNearest) => "Nearest",
-        (Lang::PtBr, Key::RoundingNearest) => "Mais próximo",
-        (Lang::Es, Key::RoundingNearest) => "Más cercano",
+        (Lang::PtBr, Key::RoundingNearest) => "Próximo",
+        (Lang::Es, Key::RoundingNearest) => "Cercano",
         (Lang::En, Key::Minutes) => "minutes",
         (Lang::PtBr, Key::Minutes) => "minutos",
         (Lang::Es, Key::Minutes) => "minutos",
@@ -631,6 +658,56 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         (Lang::En, Key::CliStatusStopped) => "stopped",
         (Lang::PtBr, Key::CliStatusStopped) => "parado",
         (Lang::Es, Key::CliStatusStopped) => "detenido",
+
+        (Lang::En, Key::DatePlaceholder) => "YYYY-MM-DD",
+        (Lang::PtBr, Key::DatePlaceholder) => "AAAA-MM-DD",
+        (Lang::Es, Key::DatePlaceholder) => "AAAA-MM-DD",
+        (Lang::En, Key::DateTimePlaceholder) => "YYYY-MM-DD HH:MM:SS",
+        (Lang::PtBr, Key::DateTimePlaceholder) => "AAAA-MM-DD HH:MM:SS",
+        (Lang::Es, Key::DateTimePlaceholder) => "AAAA-MM-DD HH:MM:SS",
+        (Lang::En, Key::TimezonePlaceholder) => "IANA timezone",
+        (Lang::PtBr, Key::TimezonePlaceholder) => "Fuso IANA",
+        (Lang::Es, Key::TimezonePlaceholder) => "Zona horaria IANA",
+        (Lang::En, Key::GitPathPlaceholder) => "Repository path (optional)",
+        (Lang::PtBr, Key::GitPathPlaceholder) => "Caminho do repo (opcional)",
+        (Lang::Es, Key::GitPathPlaceholder) => "Ruta del repo (opcional)",
+        (Lang::En, Key::ImportFilePlaceholder) => "CSV file (Toggl / Clockify)",
+        (Lang::PtBr, Key::ImportFilePlaceholder) => "Arquivo CSV (Toggl / Clockify)",
+        (Lang::Es, Key::ImportFilePlaceholder) => "Archivo CSV (Toggl / Clockify)",
+        (Lang::En, Key::SourceLabel) => "Source",
+        (Lang::PtBr, Key::SourceLabel) => "Origem",
+        (Lang::Es, Key::SourceLabel) => "Origen",
+        (Lang::En, Key::CandidatesLabel) => "Candidates",
+        (Lang::PtBr, Key::CandidatesLabel) => "Candidatos",
+        (Lang::Es, Key::CandidatesLabel) => "Candidatos",
+        (Lang::En, Key::NewProjectsLabel) => "New projects",
+        (Lang::PtBr, Key::NewProjectsLabel) => "Novos projetos",
+        (Lang::Es, Key::NewProjectsLabel) => "Proyectos nuevos",
+        (Lang::En, Key::InvalidRate) => "Invalid hourly rate.",
+        (Lang::PtBr, Key::InvalidRate) => "Valor/hora inválido.",
+        (Lang::Es, Key::InvalidRate) => "Tarifa por hora inválida.",
+        (Lang::En, Key::InvalidDateTime) => "Expected YYYY-MM-DD HH:MM:SS.",
+        (Lang::PtBr, Key::InvalidDateTime) => "Esperado AAAA-MM-DD HH:MM:SS.",
+        (Lang::Es, Key::InvalidDateTime) => "Se esperaba AAAA-MM-DD HH:MM:SS.",
+        (Lang::En, Key::SettingsSaved) => "Settings saved.",
+        (Lang::PtBr, Key::SettingsSaved) => "Ajustes salvos.",
+        (Lang::Es, Key::SettingsSaved) => "Ajustes guardados.",
+        (Lang::En, Key::KeyboardHelp) => {
+            "Keyboard: Tab/Shift+Tab moves focus, Enter/Space activates buttons."
+        }
+        (Lang::PtBr, Key::KeyboardHelp) => {
+            "Teclado: Tab/Shift+Tab move o foco, Enter/Espaço ativa botões."
+        }
+        (Lang::Es, Key::KeyboardHelp) => {
+            "Teclado: Tab/Shift+Tab mueve el foco, Enter/Espacio activa botones."
+        }
+        (Lang::En, Key::LicenseThirdParty) => "See THIRD_PARTY.md for full dependency licenses.",
+        (Lang::PtBr, Key::LicenseThirdParty) => {
+            "Veja THIRD_PARTY.md para as licenças completas das dependências."
+        }
+        (Lang::Es, Key::LicenseThirdParty) => {
+            "Vea THIRD_PARTY.md para las licencias completas de dependencias."
+        }
     }
 }
 

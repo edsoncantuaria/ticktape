@@ -2,6 +2,41 @@ use super::*;
 use chrono::Datelike;
 use iced::widget::column;
 
+fn mono_input<'a>(placeholder: &str, value: &'a str) -> iced::widget::TextInput<'a, Message> {
+    text_input(placeholder, value).font(FONT_MONO)
+}
+
+fn sans_input<'a>(placeholder: &str, value: &'a str) -> iced::widget::TextInput<'a, Message> {
+    text_input(placeholder, value).font(FONT_SANS)
+}
+
+fn txt<'a>(s: impl iced::widget::text::IntoFragment<'a>) -> iced::widget::Text<'a> {
+    text(s).font(FONT_SANS)
+}
+
+fn segmented_choice<'a, T, F>(
+    kind: theme::AppThemeKind,
+    options: Vec<(T, String)>,
+    selected: &T,
+    on_pick: F,
+) -> iced::widget::Row<'a, Message>
+where
+    T: Clone + PartialEq + 'a,
+    F: Fn(T) -> Message + 'a,
+{
+    let mut r = row![].spacing(4).align_y(Alignment::Center);
+    for (value, label) in options {
+        let is_active = &value == selected;
+        let msg = on_pick(value);
+        let btn = button(txt(label).font(FONT_MONO).size(11))
+            .on_press(msg)
+            .padding([4, 10])
+            .style(theme::button_segmented(kind, is_active));
+        r = r.push(btn);
+    }
+    r
+}
+
 fn parse_hex_color(s: &str) -> Option<iced::Color> {
     let s = s.trim().trim_start_matches('#');
     if s.len() != 6 {
@@ -38,7 +73,7 @@ impl App {
 
     fn view_top(&self) -> Element<'_, Message> {
         let kind = theme::kind_from_str(&self.settings.theme);
-        let clock = text(format_hms(self.today_total_secs()))
+        let clock = txt(format_hms(self.today_total_secs()))
             .size(56)
             .font(FONT_MONO);
         let running = self.open_entry();
@@ -47,13 +82,13 @@ impl App {
         } else {
             (self.tr(Key::PunchIn), Message::PunchIn)
         };
-        let punch = button(text(punch_label).font(FONT_MONO).size(16))
+        let punch = button(txt(punch_label).font(FONT_MONO).size(16))
             .on_press(punch_msg)
             .padding([12, 22])
-            .style(theme::button_primary(kind));
+            .style(theme::button_punch(kind));
 
         let project_selector = self.view_project_selector();
-        let note = text_input(self.tr(Key::TaskNote), &self.note_input)
+        let note = sans_input(self.tr(Key::TaskNote), &self.note_input)
             .on_input(Message::NoteInput)
             .padding(8)
             .style(theme::text_input_style(kind));
@@ -61,11 +96,11 @@ impl App {
         let status = if let Some(open) = &running {
             let pname = self.project_name(open.project_id.0);
             let elapsed = format_hms(open.duration_secs(self.now));
-            text(format!("{}: {}  {}", self.tr(Key::Running), pname, elapsed))
+            txt(format!("{}: {}  {}", self.tr(Key::Running), pname, elapsed))
                 .font(FONT_MONO)
                 .size(13)
         } else {
-            text(self.tr(Key::TodayTotal)).font(FONT_MONO).size(13)
+            txt(self.tr(Key::TodayTotal)).font(FONT_MONO).size(13)
         };
 
         column![
@@ -82,26 +117,26 @@ impl App {
         let kind = theme::kind_from_str(&self.settings.theme);
         let mut col = row![].spacing(4).align_y(Alignment::Center);
         col = col.push(
-            text(format!("{}:", self.tr(Key::Project)))
-                .font(FONT_SANS)
-                .size(13),
+            txt(format!("{}:", self.tr(Key::Project)))
+                .font(FONT_MONO)
+                .size(11),
         );
         let mut shown = 0;
         for p in self.projects.iter().filter(|p| !p.archived) {
             if shown >= 4 {
                 break;
             }
-            let _is_sel = Some(p.id.0) == self.selected_project;
+            let is_sel = Some(p.id.0) == self.selected_project;
             let label = p.name.clone();
-            let btn = button(text(label).size(12).font(FONT_SANS))
+            let btn = button(txt(label).size(11).font(FONT_SANS))
                 .on_press(Message::SelectProject(p.id.0))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind));
+                .padding([4, 10])
+                .style(theme::button_segmented(kind, is_sel));
             col = col.push(btn);
             shown += 1;
         }
         if shown == 0 {
-            col = col.push(text(self.tr(Key::NoProjects)).size(12));
+            col = col.push(txt(self.tr(Key::NoProjects)).font(FONT_SANS).size(12));
         }
         col.into()
     }
@@ -119,17 +154,17 @@ impl App {
             );
             container(
                 column![
-                    text(msg).font(FONT_SANS).size(14),
+                    txt(msg).font(FONT_SANS).size(14),
                     row![
-                        button(text(self.tr(Key::IdleDiscard)).size(12))
+                        button(txt(self.tr(Key::IdleDiscard)).size(12))
                             .on_press(Message::IdleDiscard)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
-                        button(text(self.tr(Key::IdleKeep)).size(12))
+                        button(txt(self.tr(Key::IdleKeep)).size(12))
                             .on_press(Message::IdleDismissKeep)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
-                        button(text(self.tr(Key::IdleSplit)).size(12))
+                        button(txt(self.tr(Key::IdleSplit)).size(12))
                             .on_press(Message::IdleSplit)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
@@ -152,7 +187,7 @@ impl App {
             })
             .into()
         } else if self.idle_unavailable {
-            container(text(self.tr(Key::IdleUnavailable)).size(12))
+            container(txt(self.tr(Key::IdleUnavailable)).size(12))
                 .padding(4)
                 .into()
         } else {
@@ -171,24 +206,24 @@ impl App {
                 .format("%Y-%m-%d %H:%M:%S");
             container(
                 column![
-                    text(format!("{} {}.", self.tr(Key::TimerWasOpen), start))
+                    txt(format!("{} {}.", self.tr(Key::TimerWasOpen), start))
                         .font(FONT_SANS)
                         .size(14),
                     row![
-                        button(text(self.tr(Key::KeepRunning)).size(12))
+                        button(txt(self.tr(Key::KeepRunning)).font(FONT_SANS).size(12))
                             .on_press(Message::RecoveryKeep)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
-                        button(text(self.tr(Key::StopNow)).size(12))
+                        button(txt(self.tr(Key::StopNow)).font(FONT_SANS).size(12))
                             .on_press(Message::RecoveryStopNow)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
-                        text_input(self.tr(Key::StopAt), &self.recovery_stop_at)
+                        mono_input(self.tr(Key::StopAt), &self.recovery_stop_at)
                             .on_input(Message::RecoveryStopAt)
                             .padding(6)
                             .style(theme::text_input_style(kind))
                             .width(120),
-                        button(text(self.tr(Key::StopAt)).size(12))
+                        button(txt(self.tr(Key::StopAt)).font(FONT_SANS).size(12))
                             .on_press(Message::RecoveryStopAtSubmit)
                             .padding([6, 10])
                             .style(theme::button_secondary(kind)),
@@ -224,8 +259,8 @@ impl App {
             col = col.push(
                 container(
                     row![
-                        text(err).size(13).color(p.amber),
-                        button(text("X").font(FONT_MONO).size(11))
+                        txt(err).size(13).color(p.amber),
+                        button(txt("×").font(FONT_MONO).size(11))
                             .on_press(Message::ErrorDismiss)
                             .padding([4, 8])
                             .style(theme::button_secondary(kind))
@@ -247,23 +282,31 @@ impl App {
             );
         }
         if let Some(confirm) = &self.confirm {
-            let confirm_label = match confirm.action {
-                super::ConfirmAction::ArchiveProject(_) => self.tr(Key::Archive),
-                super::ConfirmAction::DeleteEntry(_) => self.tr(Key::Delete),
+            let (confirm_label, is_danger) = match confirm.action {
+                super::ConfirmAction::ArchiveProject(_) => (self.tr(Key::Archive), false),
+                super::ConfirmAction::DeleteEntry(_) => (self.tr(Key::Delete), true),
+            };
+            let accept_btn = if is_danger {
+                button(txt(confirm_label).font(FONT_SANS).size(12))
+                    .on_press(Message::ConfirmAccept)
+                    .padding([6, 12])
+                    .style(theme::button_danger(kind))
+            } else {
+                button(txt(confirm_label).font(FONT_SANS).size(12))
+                    .on_press(Message::ConfirmAccept)
+                    .padding([6, 12])
+                    .style(theme::button_primary(kind))
             };
             col = col.push(
                 container(
                     column![
-                        text(&confirm.message).size(14),
+                        txt(&confirm.message).font(FONT_SANS).size(14),
                         row![
-                            button(text(self.tr(Key::Cancel)).size(12))
+                            button(txt(self.tr(Key::Cancel)).font(FONT_SANS).size(12))
                                 .on_press(Message::ConfirmCancel)
-                                .padding([6, 10])
+                                .padding([6, 12])
                                 .style(theme::button_secondary(kind)),
-                            button(text(confirm_label).size(12))
-                                .on_press(Message::ConfirmAccept)
-                                .padding([6, 10])
-                                .style(theme::button_secondary(kind)),
+                            accept_btn,
                         ]
                         .spacing(8)
                     ]
@@ -275,7 +318,7 @@ impl App {
             );
         }
         if !self.status.is_empty() {
-            col = col.push(text(&self.status).size(12).color(p.secondary));
+            col = col.push(txt(&self.status).size(12).color(p.secondary));
         }
         col.into()
     }
@@ -285,9 +328,9 @@ impl App {
         let p = theme::palette(kind);
         let tab = |label: &'static str, screen: Screen, app: &App| -> Element<'_, Message> {
             let is_active = app.screen == screen;
-            let txt = label.to_uppercase();
+            let label_txt = label.to_uppercase();
             let color = if is_active { p.text } else { p.secondary };
-            let txt_el = text(txt).font(FONT_MONO).size(11).color(color);
+            let txt_el = txt(label_txt).font(FONT_MONO).size(11).color(color);
             let underline_color = if is_active {
                 p.text
             } else {
@@ -337,7 +380,7 @@ impl App {
         let kind = theme::kind_from_str(&self.settings.theme);
         let p = theme::palette(kind);
         let mut col = column![
-            text(self.tr(Key::Entries).to_uppercase())
+            txt(self.tr(Key::Entries).to_uppercase())
                 .font(FONT_MONO)
                 .size(12)
                 .color(p.secondary)
@@ -348,8 +391,8 @@ impl App {
             col = col.push(
                 container(
                     column![
-                        text("— — —").font(FONT_MONO).size(20).color(p.secondary),
-                        text(self.tr(Key::NoEntriesToday))
+                        txt("— — —").font(FONT_MONO).size(20).color(p.secondary),
+                        txt(self.tr(Key::NoEntriesToday))
                             .font(FONT_SANS)
                             .size(14)
                             .color(p.secondary),
@@ -376,27 +419,27 @@ impl App {
             col = col.push(
                 row![
                     Space::new().width(14),
-                    text(self.tr(Key::Start).to_uppercase())
+                    txt(self.tr(Key::Start).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(76),
-                    text(self.tr(Key::End).to_uppercase())
+                    txt(self.tr(Key::End).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(76),
-                    text(self.tr(Key::Duration).to_uppercase())
+                    txt(self.tr(Key::Duration).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(72),
-                    text(self.tr(Key::Project).to_uppercase())
+                    txt(self.tr(Key::Project).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(Length::FillPortion(2)),
-                    text(self.tr(Key::TaskNote).to_uppercase())
+                    txt(self.tr(Key::TaskNote).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
@@ -443,25 +486,21 @@ impl App {
                 col = col.push(
                     row![
                         container(dot).width(14).center_y(Length::Shrink),
-                        text(start).font(FONT_MONO).size(12).color(p.text).width(76),
-                        text(end)
-                            .font(FONT_MONO)
-                            .size(12)
-                            .color(end_color)
-                            .width(76),
-                        text(dur).font(FONT_MONO).size(12).color(p.text).width(72),
-                        text(proj)
+                        txt(start).font(FONT_MONO).size(12).color(p.text).width(76),
+                        txt(end).font(FONT_MONO).size(12).color(end_color).width(76),
+                        txt(dur).font(FONT_MONO).size(12).color(p.text).width(72),
+                        txt(proj)
                             .font(FONT_MONO)
                             .size(11)
                             .color(p.secondary)
                             .width(Length::FillPortion(2)),
-                        text(note)
+                        txt(note)
                             .font(FONT_SANS)
                             .size(12)
                             .color(p.text)
                             .width(Length::FillPortion(3)),
                         button(
-                            text(self.tr(Key::Edit).to_uppercase())
+                            txt(self.tr(Key::Edit).to_uppercase())
                                 .font(FONT_MONO)
                                 .size(10)
                         )
@@ -479,67 +518,89 @@ impl App {
         if let Some(edit) = &self.entry_edit {
             col = col.push(Space::new().height(8));
             col = col.push(
-                text(self.tr(Key::Edit).to_uppercase())
+                txt(self.tr(Key::Edit).to_uppercase())
                     .font(FONT_MONO)
                     .size(12)
                     .color(p.secondary),
             );
-            let mut prow = row![
-                text(format!("{}:", self.tr(Key::Project)))
-                    .size(12)
-                    .color(p.secondary)
-            ]
-            .spacing(4);
+
+            let mut proj_opts: Vec<(i64, String)> = Vec::new();
             for pr in self
                 .projects
                 .iter()
                 .filter(|pr| !pr.archived || pr.id.0 == edit.project_id)
             {
-                let label = if pr.id.0 == edit.project_id {
-                    format!("[{}]", pr.name)
-                } else {
-                    pr.name.clone()
-                };
-                prow = prow.push(
-                    button(text(label).size(11))
-                        .on_press(Message::EntryProject(pr.id.0))
-                        .padding([3, 6])
-                        .style(theme::button_secondary(kind)),
-                );
+                proj_opts.push((pr.id.0, pr.name.clone()));
             }
-            col = col.push(prow);
+            let proj_row =
+                segmented_choice(kind, proj_opts, &edit.project_id, Message::EntryProject);
             col = col.push(
-                text_input(self.tr(Key::TaskNote), &edit.note)
-                    .on_input(Message::EntryNote)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(self.tr(Key::Project).to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(p.secondary),
+                    proj_row,
+                ]
+                .spacing(4),
+            );
+
+            col = col.push(
+                column![
+                    txt(self.tr(Key::TaskNote).to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(p.secondary),
+                    sans_input(self.tr(Key::TaskNote), &edit.note)
+                        .on_input(Message::EntryNote)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
             col = col.push(
-                text_input("YYYY-MM-DD HH:MM:SS", &edit.start)
-                    .on_input(Message::EntryStart)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(self.tr(Key::Start).to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(p.secondary),
+                    mono_input(self.tr(Key::DateTimePlaceholder), &edit.start)
+                        .on_input(Message::EntryStart)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
             col = col.push(
-                text_input("YYYY-MM-DD HH:MM:SS", &edit.end)
-                    .on_input(Message::EntryEnd)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(self.tr(Key::End).to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(p.secondary),
+                    mono_input(self.tr(Key::DateTimePlaceholder), &edit.end)
+                        .on_input(Message::EntryEnd)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
+            if let Some(err) = &edit.error {
+                col = col.push(txt(err.as_str()).font(FONT_SANS).size(12).color(p.amber));
+            }
             col = col.push(
                 row![
-                    button(text(self.tr(Key::Save)).size(12))
+                    button(txt(self.tr(Key::Save)).font(FONT_SANS).size(12))
                         .on_press(Message::EntrySave)
-                        .padding([6, 10])
+                        .padding([6, 12])
                         .style(theme::button_primary(kind)),
-                    button(text(self.tr(Key::Cancel)).size(12))
+                    button(txt(self.tr(Key::Cancel)).font(FONT_SANS).size(12))
                         .on_press(Message::EntryCancel)
-                        .padding([6, 10])
+                        .padding([6, 12])
                         .style(theme::button_secondary(kind)),
-                    button(text(self.tr(Key::Delete)).size(12))
+                    button(txt(self.tr(Key::Delete)).font(FONT_SANS).size(12))
                         .on_press(Message::EntryDeleteConfirm(edit.id))
-                        .padding([6, 10])
-                        .style(theme::button_secondary(kind)),
+                        .padding([6, 12])
+                        .style(theme::button_danger(kind)),
                 ]
                 .spacing(8),
             );
@@ -570,11 +631,11 @@ impl App {
             self.now,
         ) {
             Ok(r) => r,
-            Err(e) => return text(format!("error: {e}")).into(),
+            Err(e) => return txt(format!("error: {e}")).into(),
         };
 
         let mut col = column![
-            text(i18n::format_week_range(
+            txt(i18n::format_week_range(
                 self.lang,
                 rep.week_start,
                 rep.week_end
@@ -582,7 +643,7 @@ impl App {
             .font(FONT_SANS)
             .size(16)
             .color(p.text),
-            text(format!(
+            txt(format!(
                 "{}: {}  ({} {})",
                 self.tr(Key::Total),
                 format_hms(rep.total_seconds),
@@ -596,7 +657,7 @@ impl App {
         .spacing(6);
 
         col = col.push(
-            text(self.tr(Key::HoursByDay).to_uppercase())
+            txt(self.tr(Key::HoursByDay).to_uppercase())
                 .font(FONT_MONO)
                 .size(11)
                 .color(p.secondary),
@@ -642,17 +703,17 @@ impl App {
             }
             col = col.push(
                 row![
-                    text(wd.to_uppercase())
+                    txt(wd.to_uppercase())
                         .font(FONT_MONO)
                         .size(11)
                         .color(label_color)
                         .width(Length::Fixed(38.0)),
-                    text(dm)
+                    txt(dm)
                         .font(FONT_MONO)
                         .size(11)
                         .color(label_color)
                         .width(Length::Fixed(62.0)),
-                    text(dur)
+                    txt(dur)
                         .font(FONT_MONO)
                         .size(11)
                         .color(dur_color)
@@ -669,7 +730,7 @@ impl App {
 
         col = col.push(rule::horizontal(1).style(theme::rule_style(kind)));
         col = col.push(
-            text(self.tr(Key::HoursByProject).to_uppercase())
+            txt(self.tr(Key::HoursByProject).to_uppercase())
                 .font(FONT_MONO)
                 .size(11)
                 .color(p.secondary),
@@ -717,17 +778,17 @@ impl App {
                             ..Default::default()
                         }
                     }),
-                    text(pr.project_name.clone())
+                    txt(pr.project_name.clone())
                         .font(FONT_SANS)
                         .size(12)
                         .color(p.text)
                         .width(Length::Fixed(96.0)),
-                    text(format_hms(pr.seconds))
+                    txt(format_hms(pr.seconds))
                         .font(FONT_MONO)
                         .size(11)
                         .color(p.text)
                         .width(Length::Fixed(64.0)),
-                    text(value)
+                    txt(value)
                         .font(FONT_MONO)
                         .size(11)
                         .color(p.secondary)
@@ -743,7 +804,7 @@ impl App {
         }
 
         if rep.by_project.is_empty() {
-            col = col.push(text("-").font(FONT_MONO).size(12).color(p.secondary));
+            col = col.push(txt("-").font(FONT_MONO).size(12).color(p.secondary));
         }
 
         scrollable(col)
@@ -759,12 +820,12 @@ impl App {
         let pcol = theme::palette(kind);
         let mut col = column![
             row![
-                text(self.tr(Key::Projects).to_uppercase())
+                txt(self.tr(Key::Projects).to_uppercase())
                     .font(FONT_MONO)
                     .size(12)
                     .color(pcol.secondary),
                 Space::new().width(8),
-                button(text(self.tr(Key::NewProject)).size(12))
+                button(txt(self.tr(Key::NewProject)).size(12))
                     .on_press(Message::ProjectNew)
                     .padding([6, 10])
                     .style(theme::button_secondary(kind)),
@@ -790,9 +851,9 @@ impl App {
             );
             col = col.push(
                 row![
-                    column![text(name).font(FONT_SANS).size(14), text(detail).size(11)].width(Fill),
+                    column![txt(name).font(FONT_SANS).size(14), txt(detail).size(11)].width(Fill),
                     button(
-                        text(self.tr(Key::Edit).to_uppercase())
+                        txt(self.tr(Key::Edit).to_uppercase())
                             .font(FONT_MONO)
                             .size(10)
                     )
@@ -800,7 +861,7 @@ impl App {
                     .padding([4, 8])
                     .style(theme::button_secondary(kind)),
                     button(
-                        text(if p.archived {
+                        txt(if p.archived {
                             self.tr(Key::Unarchive).to_uppercase()
                         } else {
                             self.tr(Key::Archive).to_uppercase()
@@ -821,7 +882,7 @@ impl App {
         if let Some(edit) = &self.project_edit {
             col = col.push(rule::horizontal(1).style(theme::rule_style(kind)));
             col = col.push(
-                text(if edit.id.is_some() {
+                txt(if edit.id.is_some() {
                     self.tr(Key::EditProject)
                 } else {
                     self.tr(Key::NewProject)
@@ -829,39 +890,71 @@ impl App {
                 .font(FONT_SANS)
                 .size(15),
             );
+            let name_label = self.tr(Key::ProjectName);
             col = col.push(
-                text_input(self.tr(Key::ProjectName), &edit.name)
-                    .on_input(Message::ProjectName)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(name_label.to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(pcol.secondary),
+                    sans_input(name_label, &edit.name)
+                        .on_input(Message::ProjectName)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
+            let client_label = self.tr(Key::Client);
             col = col.push(
-                text_input(self.tr(Key::Client), &edit.client)
-                    .on_input(Message::ProjectClient)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(client_label.to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(pcol.secondary),
+                    sans_input(client_label, &edit.client)
+                        .on_input(Message::ProjectClient)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
+            let rate_label = self.tr(Key::HourlyRate);
             col = col.push(
-                text_input(self.tr(Key::HourlyRate), &edit.rate)
-                    .on_input(Message::ProjectRate)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(rate_label.to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(pcol.secondary),
+                    mono_input(rate_label, &edit.rate)
+                        .on_input(Message::ProjectRate)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
+            let color_label = self.tr(Key::ColorTag);
             col = col.push(
-                text_input(self.tr(Key::ColorTag), &edit.color)
-                    .on_input(Message::ProjectColor)
-                    .padding(6)
-                    .style(theme::text_input_style(kind)),
+                column![
+                    txt(color_label.to_uppercase())
+                        .font(FONT_MONO)
+                        .size(10)
+                        .color(pcol.secondary),
+                    mono_input(color_label, &edit.color)
+                        .on_input(Message::ProjectColor)
+                        .padding(6)
+                        .style(theme::text_input_style(kind)),
+                ]
+                .spacing(4),
             );
             col = col.push(
                 row![
-                    button(text(self.tr(Key::Save)).size(12))
+                    button(txt(self.tr(Key::Save)).font(FONT_SANS).size(12))
                         .on_press(Message::ProjectSave)
-                        .padding([6, 10])
-                        .style(theme::button_secondary(kind)),
-                    button(text(self.tr(Key::Cancel)).size(12))
+                        .padding([6, 12])
+                        .style(theme::button_primary(kind)),
+                    button(txt(self.tr(Key::Cancel)).font(FONT_SANS).size(12))
                         .on_press(Message::ProjectCancel)
-                        .padding([6, 10])
+                        .padding([6, 12])
                         .style(theme::button_secondary(kind)),
                 ]
                 .spacing(8),
@@ -876,42 +969,51 @@ impl App {
 
     fn view_import_export(&self) -> Element<'_, Message> {
         let kind = theme::kind_from_str(&self.settings.theme);
+        let format_options = vec![
+            ("csv".to_string(), "CSV".to_string()),
+            ("json".to_string(), "JSON".to_string()),
+            ("ics".to_string(), "ICS".to_string()),
+            (
+                "invoice-json".to_string(),
+                self.tr(Key::InvoiceJson).to_string(),
+            ),
+        ];
+        let format_row = segmented_choice(
+            kind,
+            format_options,
+            &self.export_format,
+            Message::ExportFormatPick,
+        );
         let mut col = column![
-            text(self.tr(Key::ImportExport)).font(FONT_SANS).size(16),
+            txt(self.tr(Key::ImportExport)).font(FONT_SANS).size(16),
             rule::horizontal(1).style(theme::rule_style(kind)),
-            text(self.tr(Key::Export)).font(FONT_SANS).size(14),
-            text_input(self.tr(Key::SourceFile), &self.export_path)
-                .on_input(Message::ExportPath)
-                .padding(6)
-                .style(theme::text_input_style(kind)),
-            row![
-                text(format!("{}:", self.tr(Key::Format))).size(12),
-                button(text("CSV").size(11))
-                    .on_press(Message::ExportFormatPick("csv".into()))
-                    .padding([4, 8])
-                    .style(theme::button_secondary(kind)),
-                button(text("JSON").size(11))
-                    .on_press(Message::ExportFormatPick("json".into()))
-                    .padding([4, 8])
-                    .style(theme::button_secondary(kind)),
-                button(text("ICS").size(11))
-                    .on_press(Message::ExportFormatPick("ics".into()))
-                    .padding([4, 8])
-                    .style(theme::button_secondary(kind)),
-                button(text(self.tr(Key::InvoiceJson)).size(11))
-                    .on_press(Message::ExportFormatPick("invoice-json".into()))
-                    .padding([4, 8])
-                    .style(theme::button_secondary(kind)),
-                text(format!("[{}]", self.export_format)).size(12),
+            txt(self.tr(Key::Export)).font(FONT_SANS).size(14),
+            column![
+                txt(self.tr(Key::SourceFile).to_uppercase())
+                    .font(FONT_MONO)
+                    .size(10)
+                    .color(theme::palette(kind).secondary),
+                mono_input(self.tr(Key::SourceFile), &self.export_path)
+                    .on_input(Message::ExportPath)
+                    .padding(6)
+                    .style(theme::text_input_style(kind)),
             ]
-            .spacing(6)
-            .align_y(Alignment::Center),
+            .spacing(4),
+            column![
+                txt(self.tr(Key::Format).to_uppercase())
+                    .font(FONT_MONO)
+                    .size(10)
+                    .color(theme::palette(kind).secondary),
+                format_row,
+            ]
+            .spacing(4),
             row![
-                text(format!("{}:", self.tr(Key::From)))
-                    .font(FONT_SANS)
-                    .size(12)
-                    .width(Length::Fixed(40.0)),
-                text_input("YYYY-MM-DD", &self.export_from)
+                txt(self.tr(Key::From).to_uppercase())
+                    .font(FONT_MONO)
+                    .size(10)
+                    .color(theme::palette(kind).secondary)
+                    .width(Length::Fixed(48.0)),
+                mono_input(self.tr(Key::DatePlaceholder), &self.export_from)
                     .on_input(Message::ExportFrom)
                     .padding(6)
                     .style(theme::text_input_style(kind)),
@@ -919,54 +1021,64 @@ impl App {
             .spacing(8)
             .align_y(Alignment::Center),
             row![
-                text(format!("{}:", self.tr(Key::To)))
-                    .font(FONT_SANS)
-                    .size(12)
-                    .width(Length::Fixed(40.0)),
-                text_input("YYYY-MM-DD", &self.export_to)
+                txt(self.tr(Key::To).to_uppercase())
+                    .font(FONT_MONO)
+                    .size(10)
+                    .color(theme::palette(kind).secondary)
+                    .width(Length::Fixed(48.0)),
+                mono_input(self.tr(Key::DatePlaceholder), &self.export_to)
                     .on_input(Message::ExportTo)
                     .padding(6)
                     .style(theme::text_input_style(kind)),
             ]
             .spacing(8)
             .align_y(Alignment::Center),
-            button(text(self.tr(Key::Export)).size(12))
+            button(txt(self.tr(Key::Export)).font(FONT_SANS).size(12))
                 .on_press(Message::ExportRun)
-                .padding([6, 10])
-                .style(theme::button_secondary(kind)),
+                .padding([6, 12])
+                .style(theme::button_primary(kind)),
             rule::horizontal(1).style(theme::rule_style(kind)),
-            text(self.tr(Key::Import)).font(FONT_SANS).size(14),
-            text_input("CSV (Toggl / Clockify)", &self.import_path)
+            txt(self.tr(Key::Import)).font(FONT_SANS).size(14),
+            mono_input(self.tr(Key::ImportFilePlaceholder), &self.import_path)
                 .on_input(Message::ImportPath)
                 .padding(6)
                 .style(theme::text_input_style(kind)),
             row![
-                button(text(self.tr(Key::Preview)).size(12))
+                button(txt(self.tr(Key::Preview)).font(FONT_SANS).size(12))
                     .on_press(Message::ImportPreview)
-                    .padding([6, 10])
+                    .padding([6, 12])
                     .style(theme::button_secondary(kind)),
-                button(text(self.tr(Key::Apply)).size(12))
+                button(txt(self.tr(Key::Apply)).font(FONT_SANS).size(12))
                     .on_press(Message::ImportApply)
-                    .padding([6, 10])
-                    .style(theme::button_secondary(kind)),
+                    .padding([6, 12])
+                    .style(theme::button_primary(kind)),
             ]
             .spacing(8),
         ]
         .spacing(8);
 
         if let Some(p) = &self.import_preview {
+            let source_name = match p.source {
+                ticktape_core::imports::ImportSource::Toggl => "Toggl",
+                ticktape_core::imports::ImportSource::Clockify => "Clockify",
+            };
             col = col.push(
-                text(format!(
-                    "source: {:?}  candidates: {}  duplicates: {}  new projects: {}",
-                    p.source,
+                txt(format!(
+                    "{}: {}  {}: {}  {}: {}  {}: {}",
+                    self.tr(Key::SourceLabel),
+                    source_name,
+                    self.tr(Key::CandidatesLabel),
                     p.candidates.len(),
+                    self.tr(Key::Duplicates),
                     p.duplicate_count,
+                    self.tr(Key::NewProjectsLabel),
                     p.new_projects.len()
                 ))
-                .size(12),
+                .font(FONT_MONO)
+                .size(11),
             );
             for name in &p.new_projects {
-                col = col.push(text(format!("+ {}", name)).size(12));
+                col = col.push(txt(format!("+ {}", name)).font(FONT_SANS).size(12));
             }
         }
 
@@ -978,168 +1090,128 @@ impl App {
 
     fn view_settings(&self) -> Element<'_, Message> {
         let kind = theme::kind_from_str(&self.settings.theme);
-        let lang_row = row![
-            text(format!("{}:", self.tr(Key::Language))).size(12),
-            button(text("EN").size(11))
-                .on_press(Message::SetLanguage("en".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("PT-BR").size(11))
-                .on_press(Message::SetLanguage("pt-BR".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("ES").size(11))
-                .on_press(Message::SetLanguage("es".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            text(format!("[{}]", self.settings.language)).size(12),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center);
+        let p = theme::palette(kind);
+        let section_title = |label: &'static str| {
+            txt(label.to_uppercase())
+                .font(FONT_MONO)
+                .size(11)
+                .color(p.secondary)
+        };
 
-        let theme_row = row![
-            text(format!("{}:", self.tr(Key::Theme))).size(12),
-            button(text(self.tr(Key::Dark)).size(11))
-                .on_press(Message::SetTheme("dark".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text(self.tr(Key::Light)).size(11))
-                .on_press(Message::SetTheme("light".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            text(format!("[{}]", self.settings.theme)).size(12),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center);
+        let lang_row = segmented_choice(
+            kind,
+            vec![
+                ("en".to_string(), "EN".to_string()),
+                ("pt-BR".to_string(), "PT-BR".to_string()),
+                ("es".to_string(), "ES".to_string()),
+            ],
+            &self.settings.language,
+            Message::SetLanguage,
+        );
 
-        let week_row = row![
-            text(format!("{}:", self.tr(Key::WeekStartsOn))).size(12),
-            button(text(self.tr(Key::Sunday)).size(11))
-                .on_press(Message::SetWeekStart("sunday".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text(self.tr(Key::Monday)).size(11))
-                .on_press(Message::SetWeekStart("monday".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            text(format!("[{}]", self.settings.week_start.as_str())).size(12),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center);
+        let theme_row = segmented_choice(
+            kind,
+            vec![
+                ("dark".to_string(), self.tr(Key::Dark).to_string()),
+                ("light".to_string(), self.tr(Key::Light).to_string()),
+            ],
+            &self.settings.theme,
+            Message::SetTheme,
+        );
 
-        let rounding_row = row![
-            text(format!("{}:", self.tr(Key::Rounding))).size(12),
-            button(text("0").size(11))
-                .on_press(Message::SetRoundingMinutes("0".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("1").size(11))
-                .on_press(Message::SetRoundingMinutes("1".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("5").size(11))
-                .on_press(Message::SetRoundingMinutes("5".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("6").size(11))
-                .on_press(Message::SetRoundingMinutes("6".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("15").size(11))
-                .on_press(Message::SetRoundingMinutes("15".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text(self.tr(Key::RoundingNone)).size(11))
-                .on_press(Message::SetRoundingMode("none".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text(self.tr(Key::RoundingUp)).size(11))
-                .on_press(Message::SetRoundingMode("up".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text(self.tr(Key::RoundingNearest)).size(11))
-                .on_press(Message::SetRoundingMode("nearest".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            text(format!(
-                "[{}m {}]",
-                self.settings.rounding.minutes,
-                self.settings.rounding.mode.as_str()
-            ))
-            .size(12),
-        ]
-        .spacing(4)
-        .align_y(Alignment::Center);
+        let week_row = segmented_choice(
+            kind,
+            vec![
+                ("sunday".to_string(), self.tr(Key::Sunday).to_string()),
+                ("monday".to_string(), self.tr(Key::Monday).to_string()),
+            ],
+            &self.settings.week_start.as_str().to_string(),
+            Message::SetWeekStart,
+        );
 
-        let scale_row = row![
-            text(format!("{}:", self.tr(Key::FontScale))).size(12),
-            button(text("100%").size(11))
-                .on_press(Message::SetFontScale("100".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("125%").size(11))
-                .on_press(Message::SetFontScale("125".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            button(text("150%").size(11))
-                .on_press(Message::SetFontScale("150".into()))
-                .padding([4, 8])
-                .style(theme::button_secondary(kind)),
-            text(format!("[{}%]", self.settings.font_scale_percent)).size(12),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center);
+        let rounding_minutes_row = segmented_choice(
+            kind,
+            vec![
+                ("0".to_string(), "0".to_string()),
+                ("1".to_string(), "1".to_string()),
+                ("5".to_string(), "5".to_string()),
+                ("6".to_string(), "6".to_string()),
+                ("15".to_string(), "15".to_string()),
+            ],
+            &self.settings.rounding.minutes.to_string(),
+            Message::SetRoundingMinutes,
+        );
 
+        let rounding_mode_row = segmented_choice(
+            kind,
+            vec![
+                ("none".to_string(), self.tr(Key::RoundingNone).to_string()),
+                ("up".to_string(), self.tr(Key::RoundingUp).to_string()),
+                (
+                    "nearest".to_string(),
+                    self.tr(Key::RoundingNearest).to_string(),
+                ),
+            ],
+            &self.settings.rounding.mode.as_str().to_string(),
+            Message::SetRoundingMode,
+        );
+
+        let scale_row = segmented_choice(
+            kind,
+            vec![
+                ("100".to_string(), "100%".to_string()),
+                ("125".to_string(), "125%".to_string()),
+                ("150".to_string(), "150%".to_string()),
+            ],
+            &self.settings.font_scale_percent.to_string(),
+            Message::SetFontScale,
+        );
+
+        let git_path = self.settings.git_repo_path.as_deref().unwrap_or("");
         let content = column![
-            text(self.tr(Key::Settings)).font(FONT_SANS).size(16),
+            txt(self.tr(Key::Settings)).font(FONT_SANS).size(16),
+            rule::horizontal(1).style(theme::rule_style(kind)),
+            section_title(self.tr(Key::Language)),
             lang_row,
+            section_title(self.tr(Key::Theme)),
             theme_row,
-            row![
-                text(format!("{}:", self.tr(Key::Timezone))).size(12),
-                text_input(
-                    "IANA timezone (e.g. America/Sao_Paulo)",
-                    &self.settings.timezone
-                )
+            section_title(self.tr(Key::Timezone)),
+            mono_input(self.tr(Key::TimezonePlaceholder), &self.settings.timezone)
                 .on_input(Message::SetTimezone)
                 .padding(6)
-                .style(theme::text_input_style(kind))
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
+                .style(theme::text_input_style(kind)),
+            section_title(self.tr(Key::WeekStartsOn)),
             week_row,
+            section_title(self.tr(Key::IdleLimit)),
             row![
-                text(format!(
-                    "{} ({}):",
-                    self.tr(Key::IdleLimit),
-                    self.tr(Key::Minutes)
-                ))
-                .size(12),
-                text_input("5", &self.settings.idle_limit_minutes.to_string())
+                mono_input("5", &self.idle_limit_text)
                     .on_input(Message::SetIdleLimit)
                     .padding(6)
                     .style(theme::text_input_style(kind))
-                    .width(80)
+                    .width(80),
+                txt(self.tr(Key::Minutes))
+                    .font(FONT_SANS)
+                    .size(12)
+                    .color(p.secondary),
             ]
             .spacing(8)
             .align_y(Alignment::Center),
-            rounding_row,
+            rule::horizontal(1).style(theme::rule_style(kind)),
+            section_title(self.tr(Key::Rounding)),
+            rounding_minutes_row,
+            rounding_mode_row,
+            section_title(self.tr(Key::FontScale)),
             scale_row,
-            row![
-                text(format!("{}:", self.tr(Key::GitRepoPath))).size(12),
-                text_input(
-                    "/path/to/repo (optional)",
-                    &self.settings.git_repo_path.clone().unwrap_or_default()
-                )
+            section_title(self.tr(Key::GitRepoPath)),
+            mono_input(self.tr(Key::GitPathPlaceholder), git_path)
                 .on_input(Message::SetGitPath)
                 .padding(6)
-                .style(theme::text_input_style(kind))
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-            button(text(self.tr(Key::Save)).size(12))
+                .style(theme::text_input_style(kind)),
+            rule::horizontal(1).style(theme::rule_style(kind)),
+            button(txt(self.tr(Key::Save)).font(FONT_SANS).size(12))
                 .on_press(Message::SaveSettings)
-                .padding([6, 10])
-                .style(theme::button_secondary(kind)),
+                .padding([6, 12])
+                .style(theme::button_primary(kind)),
         ]
         .spacing(10);
 
@@ -1151,9 +1223,16 @@ impl App {
 
     fn view_about(&self) -> Element<'_, Message> {
         let kind = theme::kind_from_str(&self.settings.theme);
-        let content = column![
-            text("Ticktape").font(FONT_SANS).size(24),
-            text(format!(
+        let p = theme::palette(kind);
+        let license_lines: &[&str] = &[
+            "Ticktape: MIT License",
+            "JetBrains Mono: SIL Open Font License 1.1",
+            "Space Grotesk: SIL Open Font License 1.1",
+            "Inter: SIL Open Font License 1.1",
+        ];
+        let mut content = column![
+            txt(self.tr(Key::AppName)).font(FONT_SANS).size(24),
+            txt(format!(
                 "{}: {}",
                 self.tr(Key::Version),
                 env!("CARGO_PKG_VERSION")
@@ -1161,21 +1240,29 @@ impl App {
             .font(FONT_MONO)
             .size(13),
             rule::horizontal(1).style(theme::rule_style(kind)),
-            text(self.tr(Key::LegalNotice)).font(FONT_SANS).size(16),
-            text(self.tr(Key::LegalText)).size(13),
-            text(self.tr(Key::LocalDataOnly)).size(13),
+            txt(self.tr(Key::LegalNotice)).font(FONT_SANS).size(16),
+            txt(self.tr(Key::LegalText)).font(FONT_SANS).size(13),
+            txt(self.tr(Key::LocalDataOnly)).font(FONT_SANS).size(13),
             rule::horizontal(1).style(theme::rule_style(kind)),
-            text(self.tr(Key::Licenses)).font(FONT_SANS).size(16),
-            text("Ticktape: MIT License").size(12),
-            text("JetBrains Mono: SIL Open Font License 1.1").size(12),
-            text("Space Grotesk: SIL Open Font License 1.1").size(12),
-            text("Inter: SIL Open Font License 1.1").size(12),
-            text("See THIRD_PARTY.md for full dependency licenses.").size(12),
-            rule::horizontal(1).style(theme::rule_style(kind)),
-            text("Keyboard: Tab/Shift+Tab to move focus, Enter/Space to activate buttons.")
-                .size(12),
+            txt(self.tr(Key::Licenses)).font(FONT_SANS).size(16),
         ]
         .spacing(8);
+        for line in license_lines {
+            content = content.push(txt(*line).font(FONT_SANS).size(12).color(p.secondary));
+        }
+        content = content.push(
+            txt(self.tr(Key::LicenseThirdParty))
+                .font(FONT_SANS)
+                .size(12)
+                .color(p.secondary),
+        );
+        content = content.push(rule::horizontal(1).style(theme::rule_style(kind)));
+        content = content.push(
+            txt(self.tr(Key::KeyboardHelp))
+                .font(FONT_SANS)
+                .size(12)
+                .color(p.secondary),
+        );
         scrollable(content)
             .height(Fill)
             .style(theme::scrollable_style(kind))
