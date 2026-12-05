@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ticktape
+Comment=Local-first time tracking
+Exec=ticktape
+Icon=ticktape
+Terminal=false
+Categories=Office;Utility;
+Keywords=time;tracking;timer;freelance;
