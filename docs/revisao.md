@@ -5,29 +5,32 @@
 Executado com limite de memória (um comando por vez):
 `systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0 env CARGO_BUILD_JOBS=2 <comando>`
 
-- `cargo fmt --all -- --check`: ok.
+- `cargo fmt --all -- --check`: ok (depois de `cargo fmt --all`).
 - `cargo clippy --workspace --all-targets -- -D warnings`: ok.
-- `cargo test --workspace`: ok (30 testes, 0 falhas, 0 ignorados).
+- `cargo test --workspace`: ok (34 testes, 0 falhas, 0 ignorados).
 
 Contagem por suíte (saída real de `cargo test --workspace`):
-- `ticktape` (bin, testes de GUI + tema + geração/validação de screenshots): 8 passed.
+- `ticktape` (bin, testes de GUI + tema + geração/validação de screenshots): 9 passed (inclui `demo_tag_colors_are_not_blue_indigo`).
 - `ticktape-cli` (integração): 3 passed.
-- `ticktape-core` (domínio): 19 passed.
+- `ticktape-core` (lib, i18n): 3 passed (paridade/formatos de dia/mês/faixa de semana).
+- `ticktape-core` (domain): 19 passed.
 - doc-tests: 0.
-- Total: 30 passed, 0 failed, 0 ignored.
+- Total: 34 passed, 0 failed, 0 ignored.
 
 ## O que esta rodada corrigiu
 
-- Capturas fiéis ao tema/fontes: o teste de screenshots usa `iced_test::Simulator::with_size` com as mesmas fontes embutidas (`config::embedded_fonts()`), `default_font` Inter e tamanho lógico 460x720. As fontes/tamanhos ficam centralizados em `crates/ticktape/src/config.rs` e compartilhados pelo app (`main.rs`) e pelos testes. Capturas regeneradas em `docs/screenshots/` (today/week/idle, 3 idiomas x 2 temas = 18) em 920x1440 px (460x720 lógico, escala 2x do renderer). Capturas mínimas 380x560 lógico (760x1120 px) geradas para today em 3 idiomas x 2 temas (6 arquivos). Inspeção por pixels (PIL/numpy) na captura `today-en-dark`: pixels claros presentes na área do relógio, pixels vermilion presentes (botão), fundo escuro dominante; sem pixels com azul dominante simples (b>r+40,b>g+40,b>100 = 0).
-- Vermilion restrito: botão PUNCH IN/STOP usa estilo primário vermilion; botões Edit/Editar/Editar, salvar/cancelar/ações secundárias, abas e demais controles usam estilos secundários/hairline ou tab do `theme.rs`. Inputs usam `text_input_style` (foco com borda do texto, seleção vermilion). Scrollables usam `scrollable_style` (trilho/painel do tema). Rules usam `rule_style`. Container raiz usa fundo do tema.
-- Fita do dia: linhas em colunas alinhadas (ponto de estado 8px vermilion=rodando, âmbar=ocioso, secundário=fechado; início/fim/duração/projeto em maiúsculas mono/nota/ação editar discreta), cabeçalho mono, linhas com hairline, estado vazio com painel e texto secundário.
-- Teste "sem azul" reativado: `no_blue_in_screenshots` roda sem `#[ignore]` e passou sobre as 18 capturas today/week/idle (hue 200-270, sat>0.35, contagem 0). Causa provável dos azuis anteriores: tema/estilos padrão do iced e render sem as fontes/tema aplicados no simulador; corrigido pelo tema custom aplicado no root/controles e pelo simulador com settings do app.
-- Teste de contraste trocado: `crates/ticktape/src/theme.rs` contém testes que leem os pares da `palette()` real (sem hex duplicado no teste). O teste duplicado `crates/ticktape-core/tests/contrast.rs` foi removido.
-- `main.rs` dividido: `main.rs` (bootstrap/tipos/estado), `view.rs` (view), `update.rs` (update/ações), `tests_ui.rs` (testes GUI/snapshots/no-blue), `config.rs` (fontes/tamanhos/simulador), `theme.rs` (paleta/estilos).
+- Semana (gráfico/tabela): removido o canvas de barras vermelion desalinhado e a tabela duplicada; substituído por uma tabela-gráfico alinhada (uma linha por dia: abreviação do dia, data curta localizada, duração mono, barra proporcional ao maior dia). Barra 0 = sem barra (não filete). Cor da barra do dia é neutra/tinta (`text`/`secondary` do tema), com o dia de hoje destacado; vermilion não é usado em barras de gráfico (fica reservado ao STOP/gravando). "Horas por projeto" mostra ponto e barra na cor-tag do projeto, duração e valor faturável quando houver `hourly_rate_cents`; sem valor quando não houver tarifa.
+- Localização de datas: novo no core (`i18n`): `weekday_short`, `month_short`, `format_day_month`, `format_weekday_day_month`, `format_week_range` para en/pt-BR/es, com testes de paridade e de formatação. Cabeçalho da semana usa faixa localizada (ex.: `30 nov – 6 dez 2026` em pt-BR; `Nov 30 – Dec 6, 2026` em en). Formato do dia na tabela segue o idioma (en: `Fri, Dec 5`; pt-BR: `sex, 5 dez`; es: `vie, 5 dic`).
+- Semana cabe em 460x720: layout compacto (linhas de altura fixa, barra menor, sem canvas extra de 140px). Rolagem permanece via `scrollable` com estilo do tema.
+- Capturas regeneradas com fixture sintética fixa (2026-12-04T14:00:00Z, semana 2026-11-30..2026-12-06) e horas distribuídas em dias diferentes (não tudo no mesmo dia), para o gráfico fazer sentido.
+- Capturas extras de revisão (460x720, dark EN e pt-BR light): `projects`, `projects-confirm-archive`, `import-export`, `settings`, `about`, `entry-edit`, `entry-confirm-delete` em `docs/screenshots/`.
+- Correções de UI nas telas revisadas: cabeçalho da fita do dia localizado (`Start/End/Duration/Project/Task note` via i18n, maiúsculas); placeholders de edição de data neutros; labels `De/Até` (From/To) no export; botão de confirmação mostra `Arquivar/Archive` ou `Apagar/Delete` conforme a ação.
+- Teste "sem azul" fortalecido: varre todos os `*-tiny-skia.png` em `docs/screenshots/` (não lista fixa) e falha se houver pixel azul/índigo (hue 200-270, sat>0.35). Também passou nos screenshots novos.
+- Teste de matiz para tags de demo: `demo_tag_colors_are_not_blue_indigo` valida que as cores usadas na fixture (#4FB383, #E0961F) não são azul/índigo.
 
 ## Limites / não validado
 
-- Não validei visualmente em desktop real com compositor/HiDPI; validação visual feita por inspeção de pixels das capturas geradas e pelos testes headless.
+- Não validei visualmente em desktop real com compositor/HiDPI; validação visual feita por inspeção de pixels (PIL/numpy) e pelos testes headless. O modelo usado nesta rodada não consegue abrir imagens PNG; conferi os defeitos descritos no pedido contra o código e confirmei por métricas de pixels (ex.: ausência de pixels azuis nas capturas de semana).
 - Ociosidade no Windows: implementação existente, não testada neste ambiente Linux.
 - Atalho global: não registrado pelo app; documentado por `ttape serve-shortcut-help`.
 - Bandeja do sistema: não implementada (documentada).

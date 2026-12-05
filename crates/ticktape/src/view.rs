@@ -1,5 +1,17 @@
 use super::*;
+use chrono::Datelike;
 use iced::widget::column;
+
+fn parse_hex_color(s: &str) -> Option<iced::Color> {
+    let s = s.trim().trim_start_matches('#');
+    if s.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+    Some(iced::Color::from_rgb8(r, g, b))
+}
 
 impl App {
     pub(super) fn view(&self) -> Element<'_, Message> {
@@ -235,6 +247,10 @@ impl App {
             );
         }
         if let Some(confirm) = &self.confirm {
+            let confirm_label = match confirm.action {
+                super::ConfirmAction::ArchiveProject(_) => self.tr(Key::Archive),
+                super::ConfirmAction::DeleteEntry(_) => self.tr(Key::Delete),
+            };
             col = col.push(
                 container(
                     column![
@@ -244,7 +260,7 @@ impl App {
                                 .on_press(Message::ConfirmCancel)
                                 .padding([6, 10])
                                 .style(theme::button_secondary(kind)),
-                            button(text(self.tr(Key::Delete)).size(12))
+                            button(text(confirm_label).size(12))
                                 .on_press(Message::ConfirmAccept)
                                 .padding([6, 10])
                                 .style(theme::button_secondary(kind)),
@@ -360,27 +376,27 @@ impl App {
             col = col.push(
                 row![
                     Space::new().width(14),
-                    text("START")
+                    text(self.tr(Key::Start).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(76),
-                    text("END")
+                    text(self.tr(Key::End).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(76),
-                    text("DUR")
+                    text(self.tr(Key::Duration).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(72),
-                    text("PROJECT")
+                    text(self.tr(Key::Project).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
                         .width(Length::FillPortion(2)),
-                    text("NOTE")
+                    text(self.tr(Key::TaskNote).to_uppercase())
                         .font(FONT_MONO)
                         .size(10)
                         .color(p.secondary)
@@ -499,13 +515,13 @@ impl App {
                     .style(theme::text_input_style(kind)),
             );
             col = col.push(
-                text_input("YYYY-MM-DD HH:MM:SS start", &edit.start)
+                text_input("YYYY-MM-DD HH:MM:SS", &edit.start)
                     .on_input(Message::EntryStart)
                     .padding(6)
                     .style(theme::text_input_style(kind)),
             );
             col = col.push(
-                text_input("YYYY-MM-DD HH:MM:SS end (empty=open)", &edit.end)
+                text_input("YYYY-MM-DD HH:MM:SS", &edit.end)
                     .on_input(Message::EntryEnd)
                     .padding(6)
                     .style(theme::text_input_style(kind)),
@@ -539,6 +555,7 @@ impl App {
 impl App {
     fn view_week(&self) -> Element<'_, Message> {
         let kind = theme::kind_from_str(&self.settings.theme);
+        let p = theme::palette(kind);
         let tz = self.tz();
         let today = self.now.with_timezone(&tz).date_naive();
         let projects = &self.projects;
@@ -557,14 +574,14 @@ impl App {
         };
 
         let mut col = column![
-            text(format!(
-                "{}: {} .. {}",
-                self.tr(Key::Week),
+            text(i18n::format_week_range(
+                self.lang,
                 rep.week_start,
                 rep.week_end
             ))
             .font(FONT_SANS)
-            .size(16),
+            .size(16)
+            .color(p.text),
             text(format!(
                 "{}: {}  ({} {})",
                 self.tr(Key::Total),
@@ -573,45 +590,45 @@ impl App {
                 format_hms(rep.previous_total_seconds)
             ))
             .font(FONT_MONO)
-            .size(13),
+            .size(12)
+            .color(p.secondary),
         ]
-        .spacing(8);
+        .spacing(6);
 
-        col = col.push(text(self.tr(Key::HoursByDay)).font(FONT_SANS).size(14));
-        // canvas chart
-        let chart = WeekChart {
-            days: rep
-                .by_day
-                .iter()
-                .map(|d| (d.date.format("%a %d").to_string(), d.seconds))
-                .collect(),
-        };
         col = col.push(
-            iced::widget::canvas(chart)
-                .width(Fill)
-                .height(Length::Fixed(140.0)),
+            text(self.tr(Key::HoursByDay).to_uppercase())
+                .font(FONT_MONO)
+                .size(11)
+                .color(p.secondary),
         );
 
-        // table equivalent
+        let max_day = rep.by_day.iter().map(|d| d.seconds).max().unwrap_or(0);
+        let bar_max_w: f32 = 140.0;
+        let bar_h: f32 = 10.0;
         for d in &rep.by_day {
-            let label = format!(
-                "{}  {}  {}",
-                d.date.format("%Y-%m-%d"),
-                d.date.format("%a"),
-                format_hms(d.seconds)
-            );
-            let bar_width = ((d.seconds as f32 / 8.0 / 3600.0) * 200.0).clamp(2.0, 300.0);
-            let bar_color = theme::palette(theme::kind_from_str(&self.settings.theme)).vermilion;
-            col = col.push(
-                row![
-                    text(label)
-                        .font(FONT_MONO)
-                        .size(12)
-                        .width(Length::Fixed(260.0)),
+            let is_today = d.date == today;
+            let wd = i18n::weekday_short(self.lang, d.date.weekday());
+            let dm = i18n::format_day_month(self.lang, d.date);
+            let dur = format_hms(d.seconds);
+            let label_color = if is_today { p.text } else { p.secondary };
+            let dur_color = if is_today || d.seconds > 0 {
+                p.text
+            } else {
+                p.secondary
+            };
+            let bar_w = if max_day > 0 && d.seconds > 0 {
+                ((d.seconds as f32) / (max_day as f32) * bar_max_w).max(2.0)
+            } else {
+                0.0
+            };
+            let bar_color = if is_today { p.text } else { p.secondary };
+            let mut bar_row = row![].spacing(0).align_y(Alignment::Center);
+            if bar_w > 0.0 {
+                bar_row = bar_row.push(
                     container(
                         Space::new()
-                            .width(Length::Fixed(bar_width))
-                            .height(Length::Fixed(10.0))
+                            .width(Length::Fixed(bar_w))
+                            .height(Length::Fixed(bar_h)),
                     )
                     .style(move |_t| iced::widget::container::Style {
                         background: Some(iced::Background::Color(bar_color)),
@@ -621,63 +638,118 @@ impl App {
                         },
                         ..Default::default()
                     }),
+                );
+            }
+            col = col.push(
+                row![
+                    text(wd.to_uppercase())
+                        .font(FONT_MONO)
+                        .size(11)
+                        .color(label_color)
+                        .width(Length::Fixed(38.0)),
+                    text(dm)
+                        .font(FONT_MONO)
+                        .size(11)
+                        .color(label_color)
+                        .width(Length::Fixed(62.0)),
+                    text(dur)
+                        .font(FONT_MONO)
+                        .size(11)
+                        .color(dur_color)
+                        .width(Length::Fixed(72.0)),
+                    container(bar_row)
+                        .width(Length::Fixed(bar_max_w))
+                        .height(Length::Fixed(bar_h)),
                 ]
-                .spacing(8)
-                .align_y(Alignment::Center),
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .height(Length::Fixed(18.0)),
             );
         }
 
         col = col.push(rule::horizontal(1).style(theme::rule_style(kind)));
-        col = col.push(text(self.tr(Key::HoursByProject)).font(FONT_SANS).size(14));
-        for p in &rep.by_project {
-            let line = format!(
-                "{}  {}  {}",
-                p.project_name,
-                format_hms(p.seconds),
-                p.billable_cents
-                    .map(|c| i18n::format_cents(self.lang, c))
-                    .unwrap_or_else(|| "-".into())
+        col = col.push(
+            text(self.tr(Key::HoursByProject).to_uppercase())
+                .font(FONT_MONO)
+                .size(11)
+                .color(p.secondary),
+        );
+
+        let max_proj = rep.by_project.iter().map(|x| x.seconds).max().unwrap_or(0);
+        for pr in &rep.by_project {
+            let tag_color = parse_hex_color(&pr.color_tag).unwrap_or(p.secondary);
+            let bar_w = if max_proj > 0 && pr.seconds > 0 {
+                ((pr.seconds as f32) / (max_proj as f32) * bar_max_w).max(2.0)
+            } else {
+                0.0
+            };
+            let mut bar_row = row![].spacing(0).align_y(Alignment::Center);
+            if bar_w > 0.0 {
+                bar_row = bar_row.push(
+                    container(
+                        Space::new()
+                            .width(Length::Fixed(bar_w))
+                            .height(Length::Fixed(bar_h)),
+                    )
+                    .style(move |_t| iced::widget::container::Style {
+                        background: Some(iced::Background::Color(tag_color)),
+                        border: iced::Border {
+                            radius: iced::border::Radius::from(2.0),
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    }),
+                );
+            }
+            let value = pr
+                .billable_cents
+                .map(|c| i18n::format_cents(self.lang, c))
+                .unwrap_or_default();
+            col = col.push(
+                row![
+                    container(Space::new().width(8).height(8)).style(move |_t| {
+                        iced::widget::container::Style {
+                            background: Some(iced::Background::Color(tag_color)),
+                            border: iced::Border {
+                                radius: iced::border::Radius::from(4.0),
+                                ..Default::default()
+                            },
+                            ..Default::default()
+                        }
+                    }),
+                    text(pr.project_name.clone())
+                        .font(FONT_SANS)
+                        .size(12)
+                        .color(p.text)
+                        .width(Length::Fixed(96.0)),
+                    text(format_hms(pr.seconds))
+                        .font(FONT_MONO)
+                        .size(11)
+                        .color(p.text)
+                        .width(Length::Fixed(64.0)),
+                    text(value)
+                        .font(FONT_MONO)
+                        .size(11)
+                        .color(p.secondary)
+                        .width(Length::Fixed(62.0)),
+                    container(bar_row)
+                        .width(Length::Fixed(bar_max_w))
+                        .height(Length::Fixed(bar_h)),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .height(Length::Fixed(20.0)),
             );
-            col = col.push(text(line).font(FONT_MONO).size(12));
+        }
+
+        if rep.by_project.is_empty() {
+            col = col.push(text("-").font(FONT_MONO).size(12).color(p.secondary));
         }
 
         scrollable(col)
             .height(Fill)
             .style(theme::scrollable_style(kind))
             .into()
-    }
-}
-
-#[derive(Debug)]
-struct WeekChart {
-    days: Vec<(String, i64)>,
-}
-
-impl<Message> iced::widget::canvas::Program<Message> for WeekChart {
-    type State = ();
-
-    fn draw(
-        &self,
-        _state: &Self::State,
-        renderer: &iced::Renderer,
-        _theme: &Theme,
-        bounds: iced::Rectangle,
-        _cursor: iced::mouse::Cursor,
-    ) -> Vec<iced::widget::canvas::Geometry> {
-        let mut frame = iced::widget::canvas::Frame::new(renderer, bounds.size());
-        let max = self.days.iter().map(|d| d.1).max().unwrap_or(1).max(1) as f32;
-        let n = self.days.len().max(1) as f32;
-        let row_h = (bounds.height / n).min(22.0);
-        for (i, (_label, secs)) in self.days.iter().enumerate() {
-            let y = i as f32 * row_h;
-            let w = ((*secs as f32) / max) * (bounds.width - 10.0);
-            let bar = iced::widget::canvas::Path::rectangle(
-                iced::Point::new(0.0, y + 2.0),
-                iced::Size::new(w.max(1.0), (row_h - 4.0).max(2.0)),
-            );
-            frame.fill(&bar, iced::Color::from_rgb8(0xE8, 0x45, 0x2A));
-        }
-        vec![frame.into_geometry()]
     }
 }
 
@@ -808,7 +880,7 @@ impl App {
             text(self.tr(Key::ImportExport)).font(FONT_SANS).size(16),
             rule::horizontal(1).style(theme::rule_style(kind)),
             text(self.tr(Key::Export)).font(FONT_SANS).size(14),
-            text_input("Export path", &self.export_path)
+            text_input(self.tr(Key::SourceFile), &self.export_path)
                 .on_input(Message::ExportPath)
                 .padding(6)
                 .style(theme::text_input_style(kind)),
@@ -834,21 +906,37 @@ impl App {
             ]
             .spacing(6)
             .align_y(Alignment::Center),
-            text_input("From YYYY-MM-DD (optional)", &self.export_from)
-                .on_input(Message::ExportFrom)
-                .padding(6)
-                .style(theme::text_input_style(kind)),
-            text_input("To YYYY-MM-DD (optional)", &self.export_to)
-                .on_input(Message::ExportTo)
-                .padding(6)
-                .style(theme::text_input_style(kind)),
+            row![
+                text(format!("{}:", self.tr(Key::From)))
+                    .font(FONT_SANS)
+                    .size(12)
+                    .width(Length::Fixed(40.0)),
+                text_input("YYYY-MM-DD", &self.export_from)
+                    .on_input(Message::ExportFrom)
+                    .padding(6)
+                    .style(theme::text_input_style(kind)),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+            row![
+                text(format!("{}:", self.tr(Key::To)))
+                    .font(FONT_SANS)
+                    .size(12)
+                    .width(Length::Fixed(40.0)),
+                text_input("YYYY-MM-DD", &self.export_to)
+                    .on_input(Message::ExportTo)
+                    .padding(6)
+                    .style(theme::text_input_style(kind)),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
             button(text(self.tr(Key::Export)).size(12))
                 .on_press(Message::ExportRun)
                 .padding([6, 10])
                 .style(theme::button_secondary(kind)),
             rule::horizontal(1).style(theme::rule_style(kind)),
             text(self.tr(Key::Import)).font(FONT_SANS).size(14),
-            text_input("Toggl/Clockify CSV path", &self.import_path)
+            text_input("CSV (Toggl / Clockify)", &self.import_path)
                 .on_input(Message::ImportPath)
                 .padding(6)
                 .style(theme::text_input_style(kind)),
