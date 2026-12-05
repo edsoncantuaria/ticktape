@@ -1,0 +1,17 @@
+[package]
+name = "ticktape"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+ticktape-core.workspace = true
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "canvas", "advanced", "x11", "wayland", "smol"] }
+chrono.workspace = true
+chrono-tz.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+iced_test = "0.14"
+tempfile = "3"
