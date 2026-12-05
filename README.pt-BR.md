@@ -1,10 +1,33 @@
 # Ticktape
 
+[English](README.md) · Português · [Español](README.es.md)
+
 Apontador de horas desktop, local-first, para freelancers e equipes pequenas.
 
 O Ticktape é um app desktop nativo (Rust + iced) com CLI complementar (`ttape`). Registra projetos e apontamentos localmente em SQLite. Sem conta, sem nuvem, sem telemetria.
 
 > O Ticktape não é um sistema de controle de ponto legal/CLT.
+
+## Início rápido
+
+Saída esperada:
+
+```console
+$ ttape start "Acme redesign" "wireframes"
+started	1	Acme redesign	2026-12-05T15:24:42.965392149+00:00
+$ ttape status
+running	1	Acme redesign	2026-12-05 15:24:42	00:00:00
+$ ttape stop
+stopped	1	00:00:00
+```
+
+## O que é validado
+
+- Um único timer ativo: iniciar outro é recusado e apontamentos manuais não se sobrepõem.
+- A importação (Toggl, Clockify) mostra pré-visualização e detecta duplicados antes de gravar.
+- O arredondamento vale só para relatórios e exportações, nunca para o tempo guardado.
+- A detecção de ociosidade avisa "indisponível" quando nenhum backend funciona, em vez de fingir precisão.
+- A lógica central tem 41 testes automatizados no workspace, incluindo testes de captura de interface nos três idiomas e nos dois temas.
 
 ## Recursos
 
@@ -68,6 +91,14 @@ O Ticktape nunca captura tela, teclas, título de janela ou conteúdo.
 Banco padrão:
 - Linux: `~/.local/share/ticktape/ticktape.db` (ou `$XDG_DATA_HOME/ticktape/ticktape.db`)
 - Windows: `%APPDATA%\ticktape\ticktape.db`
+
+## Como testar
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
 ## Licença
 

@@ -1,3 +1,4 @@
+# Format: `cargo fmt --all` (checked in CI and `make check`).
 [workspace]
 resolver = "2"
 members = [
