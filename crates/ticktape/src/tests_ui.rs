@@ -497,9 +497,24 @@ fn no_blue_in_screenshots() {
     }
 }
 
+/// Source of every screen module, for tests that scan view code for forbidden patterns.
+fn view_sources() -> String {
+    [
+        include_str!("view/mod.rs"),
+        include_str!("view/today.rs"),
+        include_str!("view/week.rs"),
+        include_str!("view/projects.rs"),
+        include_str!("view/import_export.rs"),
+        include_str!("view/settings.rs"),
+        include_str!("view/about.rs"),
+    ]
+    .concat()
+}
+
 #[test]
 fn view_has_no_bracketed_selected_state() {
-    let src = include_str!("view.rs");
+    let sources = view_sources();
+    let src = sources.as_str();
     assert!(
         !src.contains("format!(\"[{}]\"") && !src.contains("format!(\"["),
         "view must not render selected state as bracketed text"
@@ -571,7 +586,8 @@ fn vermilion_only_in_punch_or_danger_button_styles() {
 
 #[test]
 fn input_helpers_define_font_explicitly() {
-    let src = include_str!("view.rs");
+    let sources = view_sources();
+    let src = sources.as_str();
     assert!(src.contains("fn mono_input"));
     assert!(src.contains("fn sans_input"));
     let mut count = 0usize;
@@ -597,7 +613,8 @@ fn input_helpers_define_font_explicitly() {
 
 #[test]
 fn view_has_no_alphabetic_literals_in_text_or_placeholder() {
-    let src = include_str!("view.rs");
+    let sources = view_sources();
+    let src = sources.as_str();
     let mut bad: Vec<String> = Vec::new();
     let b = src.as_bytes();
     let mut i = 0usize;
