@@ -1,33 +1,35 @@
 # Revisão honesta
 
-## Medições reais (ambiente Linux, 2026-12-04, atualização desta rodada)
+## Medições reais (ambiente Linux, 2026-12-04, esta rodada)
 
-- Build/test executados com limite de memória: `systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0 env CARGO_BUILD_JOBS=2 cargo ...`, um por vez.
-- `cargo fmt --all -- --check`: ok (após alterações desta rodada).
+Executado com limite de memória (um comando por vez):
+`systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0 env CARGO_BUILD_JOBS=2 <comando>`
+
+- `cargo fmt --all -- --check`: ok.
 - `cargo clippy --workspace --all-targets -- -D warnings`: ok.
-- `cargo test --workspace`: ok no estado atual (inclui teste de detecção de azul ignorado por investigação pendente).
-  - ticktape (bin, testes GUI/headless): 5 testes originais ok + `generate_screenshots` ok + `no_blue_in_screenshots` **ignorado** (detectou pixels azulados residuais nas capturas; investigação não concluída nesta rodada).
-  - ticktape-cli: 3 ok.
-  - ticktape-core: 19 domínio ok + 2 contraste AA ok.
+- `cargo test --workspace`: ok (30 testes, 0 falhas, 0 ignorados).
 
-## Mudanças desta rodada (resumo honesto)
+Contagem por suíte (saída real de `cargo test --workspace`):
+- `ticktape` (bin, testes de GUI + tema + geração/validação de screenshots): 8 passed.
+- `ticktape-cli` (integração): 3 passed.
+- `ticktape-core` (domínio): 19 passed.
+- doc-tests: 0.
+- Total: 30 passed, 0 failed, 0 ignored.
 
-- Adicionado módulo de tema próprio em `crates/ticktape/src/theme.rs` com paleta dark/light conforme `design/design-system.md` e aplicação de `Theme::custom` no app; estilos explícitos aplicados em partes da UI (botões primário/secundário, inputs, banner de ociosidade, abas inferiores em estilo textual). **Não foi concluída** a substituição integral de todos os estilos herdados em todas as telas/widgets (pick_list/combo/scrollbars em todos os casos) nem a modularização completa de `main.rs` em vários arquivos (ainda concentrado em grande parte em `main.rs`).
-- Capturas em `docs/screenshots/` regeneradas pelo teste headless incluindo `today-*`, `week-*` e `idle-*` para 3 idiomas × 2 temas (18 arquivos). **Tamanho/proporção:** as imagens permanecem no tamanho gerado pelo renderer de teste atual (ex.: 2048×1536 conforme verificação anterior); **não** foram ajustadas para a proporção 460×720 exigida no enunciado desta rodada (limitação prática do fluxo `iced_test`/snapshot usado).
-- Fontes (JetBrains Mono, Space Grotesk, Inter) continuam embutidas no binário via `include_bytes!` no bootstrap do app; **não** foi implementada carga equivalente garantida no `iced_test::simulator` nesta rodada, então a garantia de “fontes corretas nas capturas de teste” não está provada de ponta a ponta.
-- Teste de “sem azul saturado” (hue 200–270, sat>0.35) foi adicionado e **falha** com o conjunto atual de capturas (pixels azulados residuais detectados); marcado como ignorado para não quebrar a suíte até correção visual completa.
+## O que esta rodada corrigiu
 
-## O que foi validado (inalterado em essência)
+- Capturas fiéis ao tema/fontes: o teste de screenshots usa `iced_test::Simulator::with_size` com as mesmas fontes embutidas (`config::embedded_fonts()`), `default_font` Inter e tamanho lógico 460x720. As fontes/tamanhos ficam centralizados em `crates/ticktape/src/config.rs` e compartilhados pelo app (`main.rs`) e pelos testes. Capturas regeneradas em `docs/screenshots/` (today/week/idle, 3 idiomas x 2 temas = 18) em 920x1440 px (460x720 lógico, escala 2x do renderer). Capturas mínimas 380x560 lógico (760x1120 px) geradas para today em 3 idiomas x 2 temas (6 arquivos). Inspeção por pixels (PIL/numpy) na captura `today-en-dark`: pixels claros presentes na área do relógio, pixels vermilion presentes (botão), fundo escuro dominante; sem pixels com azul dominante simples (b>r+40,b>g+40,b>100 = 0).
+- Vermilion restrito: botão PUNCH IN/STOP usa estilo primário vermilion; botões Edit/Editar/Editar, salvar/cancelar/ações secundárias, abas e demais controles usam estilos secundários/hairline ou tab do `theme.rs`. Inputs usam `text_input_style` (foco com borda do texto, seleção vermilion). Scrollables usam `scrollable_style` (trilho/painel do tema). Rules usam `rule_style`. Container raiz usa fundo do tema.
+- Fita do dia: linhas em colunas alinhadas (ponto de estado 8px vermilion=rodando, âmbar=ocioso, secundário=fechado; início/fim/duração/projeto em maiúsculas mono/nota/ação editar discreta), cabeçalho mono, linhas com hairline, estado vazio com painel e texto secundário.
+- Teste "sem azul" reativado: `no_blue_in_screenshots` roda sem `#[ignore]` e passou sobre as 18 capturas today/week/idle (hue 200-270, sat>0.35, contagem 0). Causa provável dos azuis anteriores: tema/estilos padrão do iced e render sem as fontes/tema aplicados no simulador; corrigido pelo tema custom aplicado no root/controles e pelo simulador com settings do app.
+- Teste de contraste trocado: `crates/ticktape/src/theme.rs` contém testes que leem os pares da `palette()` real (sem hex duplicado no teste). O teste duplicado `crates/ticktape-core/tests/contrast.rs` foi removido.
+- `main.rs` dividido: `main.rs` (bootstrap/tipos/estado), `view.rs` (view), `update.rs` (update/ações), `tests_ui.rs` (testes GUI/snapshots/no-blue), `config.rs` (fontes/tamanhos/simulador), `theme.rs` (paleta/estilos).
 
-- `cargo test --workspace` passa (com o teste de azul ignorado).
-- Concorrência GUI+CLI e demais testes de domínio/CLI mantidos verdes conforme suíte.
+## Limites / não validado
 
-## Limites adicionais desta rodada
-
-- Modularização de `main.rs` em módulos separados (app/state, update, view por tela, widgets) **não finalizada**.
-- Verificação automática de contraste “lendo valores dos próprios estilos” (não duplicados) **não implementada** como teste separado além do `contrast.rs` existente em `ticktape-core` (que usa hex duplicados); o requisito do enunciado nesse ponto **não** foi atendido integralmente.
-- Revisão visual humana das capturas: geradas, mas a presença de azul residual indica que o acabamento visual **não** está completo.
-
-## Ociosidade / outros limites
-
-- Mantidos os limites já descritos nas seções anteriores deste arquivo (Windows não testado aqui, etc.), sem claims novos de validação em desktop real.
+- Não validei visualmente em desktop real com compositor/HiDPI; validação visual feita por inspeção de pixels das capturas geradas e pelos testes headless.
+- Ociosidade no Windows: implementação existente, não testada neste ambiente Linux.
+- Atalho global: não registrado pelo app; documentado por `ttape serve-shortcut-help`.
+- Bandeja do sistema: não implementada (documentada).
+- Empacotamento AppImage/.deb/MSI: não construído aqui.
+- Não rodei build de release/instaladores nesta rodada.
