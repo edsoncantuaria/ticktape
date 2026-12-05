@@ -61,3 +61,10 @@ Contagem por suíte (saída real de `cargo test --workspace`):
 - Defeitos que RESTAM em Ajustes: a seleção atual aparece como texto cru entre colchetes ("[pt-BR]", "[light]", "[monday]") em vez de marcar o botão escolhido; "Para cima" quebra em duas linhas; o placeholder do caminho Git está em inglês nos outros idiomas; campos com fonte maior que o resto. Telas Importar/Exportar, Sobre e edição não foram refinadas além do tema.
 - Não validado: desktop real e HiDPI, ociosidade no Windows, X11/GNOME sem teste de integração, empacotamento, bandeja, atalho global.
 - Nota: 7,8.
+
+
+## Segunda revisão externa
+- Rodado por revisor: cargo test --workspace, 41 testes (16 GUI + 3 CLI + 3 i18n + 19 domínio), todos passando.
+- Capturas revisadas a olho (Ajustes pt-BR claro, edição de apontamento pt-BR claro): a seleção agora é um controle segmentado marcado (sem colchetes), o vermilion ficou só no PARAR, Salvar é primário neutro e Apagar tem estilo de perigo, campos e datas usam JetBrains Mono, edição tem rótulos, Ajustes agrupado com rolagem estilizada pelo tema.
+- Restam: cabeçalho "PROJETO / TAREFA / NOTA" da fita ainda quebra em duas linhas em 460px; desktop real/HiDPI, ociosidade no Windows, integração X11/GNOME e empacotamento seguem sem teste.
+- Nota: 8,4 (antes 7,8).
