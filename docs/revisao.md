@@ -36,3 +36,11 @@ Contagem por suíte (saída real de `cargo test --workspace`):
 - Bandeja do sistema: não implementada (documentada).
 - Empacotamento AppImage/.deb/MSI: não construído aqui.
 - Não rodei build de release/instaladores nesta rodada.
+
+
+## Revisão externa (resultado de uma validação independente)
+- Rodado por revisor: cargo test --workspace, 34 testes passando (9 GUI headless + 3 CLI + 3 core + 19 domínio).
+- Capturas revisadas a olho: Hoje, Semana (tabela-gráfico alinhada, dia/mês localizados), Projetos e a faixa de ociosidade seguem o design (escuro, JetBrains Mono, vermilion só no PUNCH/STOP, âmbar só em ocioso).
+- Defeitos que RESTAM em Ajustes: a seleção atual aparece como texto cru entre colchetes ("[pt-BR]", "[light]", "[monday]") em vez de marcar o botão escolhido; "Para cima" quebra em duas linhas; o placeholder do caminho Git está em inglês nos outros idiomas; campos com fonte maior que o resto. Telas Importar/Exportar, Sobre e edição não foram refinadas além do tema.
+- Não validado: desktop real e HiDPI, ociosidade no Windows, X11/GNOME sem teste de integração, empacotamento, bandeja, atalho global.
+- Nota: 7,8.
