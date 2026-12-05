@@ -178,7 +178,6 @@ pub fn container_root_style(kind: AppThemeKind) -> impl Fn(&Theme) -> ContainerS
     }
 }
 
-#[allow(dead_code)]
 pub fn rule_style(kind: AppThemeKind) -> impl Fn(&Theme) -> RuleStyle {
     let p = palette(kind);
     move |_t| RuleStyle {
@@ -186,5 +185,175 @@ pub fn rule_style(kind: AppThemeKind) -> impl Fn(&Theme) -> RuleStyle {
         radius: 0.into(),
         fill_mode: rule::FillMode::Full,
         snap: true,
+    }
+}
+
+pub fn scrollable_style(
+    kind: AppThemeKind,
+) -> impl Fn(&Theme, iced::widget::scrollable::Status) -> iced::widget::scrollable::Style {
+    let p = palette(kind);
+    move |_t, status| {
+        let scroller_color = match status {
+            iced::widget::scrollable::Status::Active { .. } => p.hairline,
+            iced::widget::scrollable::Status::Hovered {
+                is_horizontal_scrollbar_hovered,
+                is_vertical_scrollbar_hovered,
+                ..
+            } => {
+                if is_horizontal_scrollbar_hovered || is_vertical_scrollbar_hovered {
+                    p.secondary
+                } else {
+                    p.hairline
+                }
+            }
+            iced::widget::scrollable::Status::Dragged { .. } => p.text,
+        };
+        let rail = iced::widget::scrollable::Rail {
+            background: Some(Background::Color(p.panel)),
+            border: Border {
+                color: p.hairline,
+                width: 1.0,
+                radius: radius4(),
+            },
+            scroller: iced::widget::scrollable::Scroller {
+                background: Background::Color(scroller_color),
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: radius4(),
+                },
+            },
+        };
+        iced::widget::scrollable::Style {
+            container: iced::widget::container::Style {
+                background: Some(Background::Color(Color::TRANSPARENT)),
+                text_color: Some(p.text),
+                border: Border::default(),
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            vertical_rail: rail,
+            horizontal_rail: rail,
+            gap: Some(Background::Color(p.panel)),
+            auto_scroll: iced::widget::scrollable::AutoScroll {
+                background: Background::Color(p.panel),
+                border: Border {
+                    color: p.hairline,
+                    width: 1.0,
+                    radius: radius4(),
+                },
+                shadow: Shadow::default(),
+                icon: p.text,
+            },
+        }
+    }
+}
+
+pub fn container_panel(kind: AppThemeKind) -> impl Fn(&Theme) -> ContainerStyle {
+    let p = palette(kind);
+    move |_t| ContainerStyle {
+        background: Some(Background::Color(p.panel)),
+        text_color: Some(p.text),
+        border: Border {
+            color: p.hairline,
+            width: 1.0,
+            radius: radius4(),
+        },
+        shadow: Shadow::default(),
+        snap: true,
+    }
+}
+
+pub fn container_root(kind: AppThemeKind) -> impl Fn(&Theme) -> ContainerStyle {
+    let p = palette(kind);
+    move |_t| ContainerStyle {
+        background: Some(Background::Color(p.bg)),
+        text_color: Some(p.text),
+        border: Border::default(),
+        shadow: Shadow::default(),
+        snap: true,
+    }
+}
+
+pub fn button_tab(
+    kind: AppThemeKind,
+    active: bool,
+) -> impl Fn(&Theme, ButtonStatus) -> ButtonStyle {
+    let p = palette(kind);
+    move |_t, status| {
+        let text_c = if active { p.text } else { p.secondary };
+        let bg = match status {
+            ButtonStatus::Hovered => Background::Color(p.panel),
+            ButtonStatus::Pressed => Background::Color(p.hairline),
+            _ => Background::Color(Color::TRANSPARENT),
+        };
+        ButtonStyle {
+            background: Some(bg),
+            text_color: match status {
+                ButtonStatus::Hovered => p.text,
+                _ => text_c,
+            },
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: radius4(),
+            },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn srgb_to_linear(c: f32) -> f64 {
+        let c = c as f64;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn luminance(c: Color) -> f64 {
+        0.2126 * srgb_to_linear(c.r) + 0.7152 * srgb_to_linear(c.g) + 0.0722 * srgb_to_linear(c.b)
+    }
+
+    fn contrast_ratio(a: Color, b: Color) -> f64 {
+        let la = luminance(a);
+        let lb = luminance(b);
+        let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    fn assert_aa(name: &str, fg: Color, bg: Color, min: f64) {
+        let ratio = contrast_ratio(fg, bg);
+        assert!(ratio >= min, "{name} contrast {ratio:.2} < {min}");
+    }
+
+    #[test]
+    fn dark_theme_contrast_from_palette() {
+        let p = palette(AppThemeKind::Dark);
+        assert_aa("dark: text on bg", p.text, p.bg, 4.5);
+        assert_aa("dark: text on panel", p.text, p.panel, 4.5);
+        assert_aa("dark: secondary on bg", p.secondary, p.bg, 4.5);
+        assert_aa("dark: secondary on panel", p.secondary, p.panel, 4.5);
+        assert_aa("dark: vermilion on bg", p.vermilion, p.bg, 3.0);
+        assert_aa("dark: amber on bg", p.amber, p.bg, 3.0);
+        assert_aa("dark: green on bg", p.green, p.bg, 3.0);
+    }
+
+    #[test]
+    fn light_theme_contrast_from_palette() {
+        let p = palette(AppThemeKind::Light);
+        assert_aa("light: text on bg", p.text, p.bg, 4.5);
+        assert_aa("light: text on panel", p.text, p.panel, 4.5);
+        assert_aa("light: secondary on bg", p.secondary, p.bg, 4.5);
+        assert_aa("light: secondary on panel", p.secondary, p.panel, 4.5);
+        assert_aa("light: vermilion on bg", p.vermilion, p.bg, 3.0);
+        assert_aa("light: amber on bg", p.amber, p.bg, 3.0);
+        assert_aa("light: green on bg", p.green, p.bg, 3.0);
     }
 }
