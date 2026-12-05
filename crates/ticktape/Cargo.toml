@@ -13,5 +13,6 @@ chrono-tz.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+png = "0.4"
 iced_test = "0.14"
 tempfile = "3"
